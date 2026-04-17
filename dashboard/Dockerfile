@@ -10,11 +10,10 @@ COPY dashboard/package.json ./dashboard/
 RUN pnpm install --frozen-lockfile
 
 FROM base AS builder
-COPY --from=deps /app/node_modules ./node_modules
-COPY --from=deps /app/dashboard/node_modules ./dashboard/node_modules
+COPY --from=deps /app ./
 COPY packages/tsconfig ./packages/tsconfig
 COPY dashboard ./dashboard
-COPY package.json pnpm-workspace.yaml pnpm-lock.yaml turbo.json ./
+COPY turbo.json ./
 RUN pnpm --filter=@pgverse/dashboard build
 
 FROM base AS runner
