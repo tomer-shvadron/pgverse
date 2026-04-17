@@ -1,0 +1,22 @@
+{
+  "name": "@pgverse/ingestion",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsx watch src/server.ts",
+    "start": "node dist/server.js",
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@pgverse/shared": "*",
+    "fastify": "^5.2.0",
+    "postgres": "^3.4.5",
+    "rss-parser": "^3.13.0"
+  },
+  "devDependencies": {
+    "@pgverse/tsconfig": "*",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0"
+  }
+}

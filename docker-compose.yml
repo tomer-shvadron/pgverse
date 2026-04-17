@@ -1,0 +1,178 @@
+services:
+  # ── Infrastructure ────────────────────────────────────────────────────
+
+  postgres:
+    build:
+      context: ./infra/postgres
+      dockerfile: Dockerfile
+    container_name: pgverse-postgres
+    environment:
+      POSTGRES_DB: pgverse
+      POSTGRES_USER: pgverse
+      POSTGRES_PASSWORD: pgverse
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgverse-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pgverse -d pgverse"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - pgverse
+
+  pgbouncer:
+    image: edoburu/pgbouncer:1.23.1-p2
+    container_name: pgverse-pgbouncer
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "6432:6432"
+    volumes:
+      - ./infra/pgbouncer/pgbouncer.ini:/etc/pgbouncer/pgbouncer.ini:ro
+      - ./infra/pgbouncer/userlist.txt:/etc/pgbouncer/userlist.txt:ro
+    networks:
+      - pgverse
+
+  # ── Microservices ─────────────────────────────────────────────────────
+
+  ingestion:
+    build:
+      context: .
+      dockerfile: services/ingestion/Dockerfile
+    container_name: pgverse-ingestion
+    depends_on:
+      pgbouncer:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+    environment:
+      PORT: "3001"
+      DB_HOST: pgbouncer
+      DB_PORT: "6432"
+      DB_NAME: pgverse
+      DB_USER: pgverse
+      DB_PASSWORD: pgverse
+    ports:
+      - "3001:3001"
+    networks:
+      - pgverse
+
+  enrichment:
+    build:
+      context: .
+      dockerfile: services/enrichment/Dockerfile
+    container_name: pgverse-enrichment
+    depends_on:
+      pgbouncer:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+    environment:
+      PORT: "3002"
+      DB_HOST: pgbouncer
+      DB_PORT: "6432"
+      DB_NAME: pgverse
+      DB_USER: pgverse
+      DB_PASSWORD: pgverse
+    ports:
+      - "3002:3002"
+    networks:
+      - pgverse
+
+  graph:
+    build:
+      context: .
+      dockerfile: services/graph/Dockerfile
+    container_name: pgverse-graph
+    depends_on:
+      pgbouncer:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+    environment:
+      PORT: "3003"
+      DB_HOST: pgbouncer
+      DB_PORT: "6432"
+      DB_NAME: pgverse
+      DB_USER: pgverse
+      DB_PASSWORD: pgverse
+    ports:
+      - "3003:3003"
+    networks:
+      - pgverse
+
+  scheduler:
+    build:
+      context: .
+      dockerfile: services/scheduler/Dockerfile
+    container_name: pgverse-scheduler
+    depends_on:
+      pgbouncer:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+    environment:
+      PORT: "3004"
+      # Scheduler needs direct PG access for pg_cron (not through PgBouncer)
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_NAME: pgverse
+      DB_USER: pgverse
+      DB_PASSWORD: pgverse
+    ports:
+      - "3004:3004"
+    networks:
+      - pgverse
+
+  analytics:
+    build:
+      context: .
+      dockerfile: services/analytics/Dockerfile
+    container_name: pgverse-analytics
+    depends_on:
+      pgbouncer:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+    environment:
+      PORT: "3005"
+      DB_HOST: pgbouncer
+      DB_PORT: "6432"
+      DB_NAME: pgverse
+      DB_USER: pgverse
+      DB_PASSWORD: pgverse
+      # WebSocket bridge needs direct PG for LISTEN/NOTIFY (not through PgBouncer)
+      DB_DIRECT_HOST: postgres
+      DB_DIRECT_PORT: "5432"
+    ports:
+      - "3005:3005"
+    networks:
+      - pgverse
+
+  dashboard:
+    build:
+      context: .
+      dockerfile: dashboard/Dockerfile
+    container_name: pgverse-dashboard
+    depends_on:
+      - analytics
+      - ingestion
+    environment:
+      PORT: "3000"
+      NEXT_PUBLIC_ANALYTICS_URL: http://analytics:3005
+      NEXT_PUBLIC_INGESTION_URL: http://ingestion:3001
+      NEXT_PUBLIC_GRAPH_URL: http://graph:3003
+    ports:
+      - "3000:3000"
+    networks:
+      - pgverse
+
+volumes:
+  pgverse-data:
+
+networks:
+  pgverse:
+    driver: bridge

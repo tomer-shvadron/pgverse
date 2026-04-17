@@ -1,0 +1,31 @@
+{
+  "name": "pgverse",
+  "version": "0.1.0",
+  "private": true,
+  "description": "PostgreSQL-only microservices learning system — queues, vectors, graphs, time-series, observability",
+  "workspaces": [
+    "packages/*",
+    "services/*",
+    "dashboard"
+  ],
+  "scripts": {
+    "build": "turbo run build",
+    "dev": "turbo run dev",
+    "test": "turbo run test",
+    "check": "turbo run check",
+    "up": "docker compose up -d",
+    "down": "docker compose down",
+    "restart": "docker compose restart",
+    "logs": "docker compose logs -f",
+    "scale": "scripts/scale.sh",
+    "db:reset": "docker compose exec postgres bash -c 'psql -U pgverse -d pgverse -f /docker-entrypoint-initdb.d/00-extensions.sql && psql -U pgverse -d pgverse -f /docker-entrypoint-initdb.d/01-schemas.sql && psql -U pgverse -d pgverse -f /docker-entrypoint-initdb.d/02-tables.sql && psql -U pgverse -d pgverse -f /docker-entrypoint-initdb.d/03-timescale.sql && psql -U pgverse -d pgverse -f /docker-entrypoint-initdb.d/05-pgmq.sql && psql -U pgverse -d pgverse -f /docker-entrypoint-initdb.d/06-cron-jobs.sql'",
+    "db:shell": "docker compose exec postgres psql -U pgverse -d pgverse",
+    "db:seed": "docker compose exec postgres psql -U pgverse -d pgverse -f /docker-entrypoint-initdb.d/99-seed.sql",
+    "build:pg": "docker compose build postgres",
+    "provision": "docker compose build && docker compose up -d postgres pgbouncer && echo 'Waiting for PostgreSQL...' && sleep 5 && echo 'PostgreSQL ready.'",
+    "status": "docker compose ps && echo '---' && docker compose exec postgres psql -U pgverse -d pgverse -c \"SELECT queue_name, msg_count FROM pgmq.metrics()\" 2>/dev/null || echo 'DB not running'"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

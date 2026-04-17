@@ -1,0 +1,24 @@
+{
+  "name": "@pgverse/analytics",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsx watch src/server.ts",
+    "start": "node dist/server.js",
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@fastify/websocket": "^11.0.0",
+    "@pgverse/shared": "*",
+    "fastify": "^5.2.0",
+    "postgres": "^3.4.5"
+  },
+  "devDependencies": {
+    "@pgverse/tsconfig": "*",
+    "@types/node": "^25.6.0",
+    "@types/ws": "^8.18.1",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0"
+  }
+}
