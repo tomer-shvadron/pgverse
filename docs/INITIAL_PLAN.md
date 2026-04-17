@@ -12,25 +12,25 @@ A learning/practice project to explore PostgreSQL's ecosystem beyond basic relat
 
 ## PostgreSQL Extensions (13 total)
 
-| Extension | Category | Service | Difficulty |
-|-----------|----------|---------|------------|
-| JSONB (built-in) | Document storage | Ingestion | Easy |
-| pg_jsonschema | Schema validation | Ingestion | Medium |
-| pgmq | Message queue | Ingestion → Enrichment | Easy |
-| LISTEN/NOTIFY (built-in) | Pub/sub | Enrichment → Graph | Easy |
-| Full Text Search (built-in) | Search | Enrichment | Easy |
-| pg_trgm (contrib) | Fuzzy search | Enrichment | Easy |
-| ParadeDB pg_search | BM25 ranking | Enrichment | Hard |
-| pgvector | Vector similarity | Enrichment | Easy |
-| Apache AGE | Graph database | Graph | Hard |
-| pg_net | HTTP from SQL | Graph | Medium |
-| pg_cron | Job scheduling | Scheduler | Easy |
-| pg_partman | Partitioning | Scheduler | Medium |
-| TimescaleDB | Time-series | Analytics | Medium |
-| pg_stat_statements (built-in) | Query perf | Analytics | Easy |
-| auto_explain (built-in) | Query plans | Analytics | Easy |
-| pgaudit | Audit logging | Analytics | Easy |
-| PgBouncer | Connection pool | Infrastructure | Easy |
+| Extension                     | Category          | Service                | Difficulty |
+| ----------------------------- | ----------------- | ---------------------- | ---------- |
+| JSONB (built-in)              | Document storage  | Ingestion              | Easy       |
+| pg_jsonschema                 | Schema validation | Ingestion              | Medium     |
+| pgmq                          | Message queue     | Ingestion → Enrichment | Easy       |
+| LISTEN/NOTIFY (built-in)      | Pub/sub           | Enrichment → Graph     | Easy       |
+| Full Text Search (built-in)   | Search            | Enrichment             | Easy       |
+| pg_trgm (contrib)             | Fuzzy search      | Enrichment             | Easy       |
+| ParadeDB pg_search            | BM25 ranking      | Enrichment             | Hard       |
+| pgvector                      | Vector similarity | Enrichment             | Easy       |
+| Apache AGE                    | Graph database    | Graph                  | Hard       |
+| pg_net                        | HTTP from SQL     | Graph                  | Medium     |
+| pg_cron                       | Job scheduling    | Scheduler              | Easy       |
+| pg_partman                    | Partitioning      | Scheduler              | Medium     |
+| TimescaleDB                   | Time-series       | Analytics              | Medium     |
+| pg_stat_statements (built-in) | Query perf        | Analytics              | Easy       |
+| auto_explain (built-in)       | Query plans       | Analytics              | Easy       |
+| pgaudit                       | Audit logging     | Analytics              | Easy       |
+| PgBouncer                     | Connection pool   | Infrastructure         | Easy       |
 
 > **Note:** ParadeDB pg_search and Apache AGE are the hardest to combine in one PG image. They can be deferred to a second phase if the Docker build gets painful.
 
@@ -122,27 +122,28 @@ Ingestion Service (Fastify)
 // packages/shared/src/adapters/types.ts
 
 interface SourceAdapter {
-  readonly sourceId: string;        // unique key, e.g. "hackernews"
-  readonly sourceName: string;      // display name, e.g. "Hacker News"
+  readonly sourceId: string; // unique key, e.g. "hackernews"
+  readonly sourceName: string; // display name, e.g. "Hacker News"
   readonly sourceType: "json_api" | "rss" | "atom";
   fetch(config: Record<string, unknown>): Promise<RawArticle[]>;
 }
 
 interface RawArticle {
-  externalId: string;               // unique ID from the source
+  externalId: string; // unique ID from the source
   title: string;
   subtitle: string | null;
   author: string | null;
-  content: string;                  // body text (may be summary for RSS)
+  content: string; // body text (may be summary for RSS)
   url: string;
   publishedAt: Date | null;
   tags: string[];
   imageUrl: string | null;
-  sourceSpecific: Record<string, unknown>;  // raw source-specific fields
+  sourceSpecific: Record<string, unknown>; // raw source-specific fields
 }
 ```
 
 New adapters are added by:
+
 1. Implementing `SourceAdapter`
 2. Registering in an adapter registry (`Map<string, SourceAdapter>`)
 3. Adding a pg_cron row for the new source
@@ -151,15 +152,15 @@ No other code changes needed — the ingestion worker is source-agnostic.
 
 ### Data Sources (7 total)
 
-| Source | Type | Adapter | Frequency | What You Get |
-|--------|------|---------|-----------|-------------|
-| **Hacker News** | JSON API | `hackernews` | Every 5 min | Top/new stories — title, URL, author, score, comments |
-| **dev.to** | JSON API | `devto` | Every 10 min | Full articles with body, tags, reactions, reading time |
-| **BBC News** | RSS | `bbc_rss` | Every 15 min | Headlines + summaries from top stories feed |
-| **TechCrunch** | RSS | `techcrunch_rss` | Every 15 min | Tech news, startup coverage |
-| **Ars Technica** | RSS | `arstechnica_rss` | Every 15 min | Deep tech analysis, science, policy |
-| **The Verge** | RSS | `theverge_rss` | Every 15 min | Consumer tech, culture, science |
-| **NPR News** | RSS | `npr_rss` | Every 15 min | Broad news — politics, health, world |
+| Source           | Type     | Adapter           | Frequency    | What You Get                                           |
+| ---------------- | -------- | ----------------- | ------------ | ------------------------------------------------------ |
+| **Hacker News**  | JSON API | `hackernews`      | Every 5 min  | Top/new stories — title, URL, author, score, comments  |
+| **dev.to**       | JSON API | `devto`           | Every 10 min | Full articles with body, tags, reactions, reading time |
+| **BBC News**     | RSS      | `bbc_rss`         | Every 15 min | Headlines + summaries from top stories feed            |
+| **TechCrunch**   | RSS      | `techcrunch_rss`  | Every 15 min | Tech news, startup coverage                            |
+| **Ars Technica** | RSS      | `arstechnica_rss` | Every 15 min | Deep tech analysis, science, policy                    |
+| **The Verge**    | RSS      | `theverge_rss`    | Every 15 min | Consumer tech, culture, science                        |
+| **NPR News**     | RSS      | `npr_rss`         | Every 15 min | Broad news — politics, health, world                   |
 
 ### RSS Adapter (shared)
 
@@ -175,7 +176,9 @@ class RssAdapter implements SourceAdapter {
     private readonly fieldMap?: Partial<FieldMapping>,
   ) {}
   readonly sourceType = "rss" as const;
-  async fetch(): Promise<RawArticle[]> { /* parse RSS XML → RawArticle[] */ }
+  async fetch(): Promise<RawArticle[]> {
+    /* parse RSS XML → RawArticle[] */
+  }
 }
 ```
 
@@ -186,11 +189,13 @@ class RssAdapter implements SourceAdapter {
 **Key principle:** All services are stateless. All state lives in PostgreSQL. Any service can be scaled to N instances.
 
 **pgmq for work dispatch** (competing consumers — only one instance processes each message):
+
 - `fetch_requests` — ingestion workers compete to process fetch commands
 - `article_processing` — enrichment workers compete to process articles
 - `graph_processing` — graph workers compete to build graph entries
 
 **LISTEN/NOTIFY for broadcast** (all instances receive — used for UI real-time updates only):
+
 - `pipeline_update` — dashboard WebSocket bridge relays to all connected browsers
 
 **PgBouncer** manages connection pooling so scaling to N instances doesn't exhaust PG connections.
@@ -208,10 +213,12 @@ class RssAdapter implements SourceAdapter {
 **Responsibilities:** Fetch articles from external sources, validate, deduplicate, store, and forward to enrichment.
 
 #### Input
+
 - **pgmq queue `fetch_requests`** — messages contain `{ sourceId, config }`, inserted by pg_cron on schedule
 - **REST API** — `POST /articles` for manual article submission, `GET /articles` for listing/search
 
 #### Processing Logic
+
 ```
 ┌─ Background Worker (fetch-worker.ts) ─────────────────────────────┐
 │                                                                     │
@@ -254,11 +261,13 @@ class RssAdapter implements SourceAdapter {
 ```
 
 #### Output
+
 - Rows in `ingestion.articles` (JSONB + relational)
 - Messages on pgmq `article_processing` queue
 - Events in `analytics.pipeline_events` (TimescaleDB hypertable)
 
 #### Scaling
+
 - **Stateless:** No in-memory state. Adapter registry is code-only (no runtime config).
 - **N instances:** Each polls pgmq with visibility timeout — only one instance processes each fetch command.
 - **Idempotent:** `ON CONFLICT DO NOTHING` for deduplication. Re-processing same fetch is safe.
@@ -272,9 +281,11 @@ class RssAdapter implements SourceAdapter {
 **Responsibilities:** Take ingested articles, create FTS indexes, generate trigram entries, create vector embeddings.
 
 #### Input
+
 - **pgmq queue `article_processing`** — messages contain `{ articleId: UUID }`
 
 #### Processing Logic
+
 ```
 ┌─ Background Worker (enrichment-worker.ts) ─────────────────────────┐
 │                                                                      │
@@ -324,6 +335,7 @@ class RssAdapter implements SourceAdapter {
 ```
 
 #### Output
+
 - Rows in `enrichment.article_search` (tsvector + trigram content)
 - Rows in `enrichment.article_embeddings` (384-dim vector)
 - Updated `processing_status = 'enriched'` on the article
@@ -332,6 +344,7 @@ class RssAdapter implements SourceAdapter {
 - Events in `analytics.pipeline_events`
 
 #### Scaling
+
 - **Stateless:** Mock embedding is a pure function (hash-based). No external model state.
 - **N instances:** Competing consumers on pgmq. Visibility timeout prevents double-processing.
 - **Idempotent:** Upserts (`ON CONFLICT DO UPDATE`). Re-enriching produces identical results.
@@ -345,9 +358,11 @@ class RssAdapter implements SourceAdapter {
 **Responsibilities:** Build a knowledge graph of articles, authors, topics, and their relationships.
 
 #### Input
+
 - **pgmq queue `graph_processing`** — messages contain `{ articleId: UUID }`
 
 #### Processing Logic
+
 ```
 ┌─ Background Worker (graph-worker.ts) ──────────────────────────────┐
 │                                                                      │
@@ -422,12 +437,14 @@ class RssAdapter implements SourceAdapter {
 ```
 
 #### Output
+
 - Apache AGE graph nodes (Article, Author, Topic, Source) and edges (WROTE, TAGGED_WITH, SIMILAR_TO, FROM_SOURCE)
 - Updated `processing_status = 'graphed'` on the article
 - Async webhook via pg_net
 - Events in `analytics.pipeline_events`
 
 #### Scaling
+
 - **Stateless:** No local state. All graph data in AGE.
 - **N instances:** Competing consumers on pgmq. Each article processed by exactly one instance.
 - **Idempotent:** `MERGE` in Cypher is inherently idempotent (create-if-not-exists). Re-processing is safe.
@@ -442,10 +459,12 @@ class RssAdapter implements SourceAdapter {
 **Responsibilities:** Register and manage all scheduled jobs. The work itself runs inside PostgreSQL — this service just configures and monitors.
 
 #### Input
+
 - **On startup:** Registers/updates pg_cron jobs via SQL
 - **REST API:** Job management endpoints
 
 #### Processing Logic
+
 ```
 ┌─ Startup (register-jobs.ts) ───────────────────────────────────────┐
 │                                                                      │
@@ -501,11 +520,13 @@ class RssAdapter implements SourceAdapter {
 ```
 
 #### Output
+
 - pg_cron job registrations (rows in `cron.job`)
 - pg_partman partition configuration
 - Indirect: pgmq messages inserted by cron jobs
 
 #### Scaling
+
 - **Single instance preferred:** pg_cron runs inside PostgreSQL — job registration is idempotent (`cron.schedule` with same name overwrites). Multiple scheduler instances just register the same jobs.
 - **Stateless:** All config in PG. Service can crash and restart — jobs persist in `cron.job`.
 - **The scheduled SQL runs in PG**, not in the service. The service is just a configurator.
@@ -519,10 +540,12 @@ class RssAdapter implements SourceAdapter {
 **Responsibilities:** Read-only query layer for observability data. Serves the dashboard with metrics, query stats, audit logs, and queue health.
 
 #### Input
+
 - **REST API requests** from dashboard
 - **WebSocket connections** from dashboard (bridges LISTEN/NOTIFY)
 
 #### Processing Logic
+
 ```
 ┌─ REST API (read-only queries) ─────────────────────────────────────┐
 │                                                                      │
@@ -589,10 +612,12 @@ class RssAdapter implements SourceAdapter {
 ```
 
 #### Output
+
 - JSON responses to dashboard (metrics, audit logs, queue stats, query perf)
 - WebSocket messages to dashboard (real-time pipeline events)
 
 #### Scaling
+
 - **Stateless:** Pure read-only queries. No mutations.
 - **N instances:** All instances serve the same data. WebSocket connections distribute across instances. LISTEN/NOTIFY is broadcast — each instance gets all notifications.
 - **Load balancing:** Can put a load balancer in front. Each instance holds its own PG LISTEN connection + its own WebSocket clients.
@@ -645,6 +670,7 @@ class RssAdapter implements SourceAdapter {
 8. **System Status** — pg_cron job list with last run/next run/status, pg_partman partition info, extension versions, PgBouncer pool stats
 
 ### Tech
+
 - Charts: Recharts (reads from TimescaleDB continuous aggregates)
 - Graph visualization: react-force-graph-2d (lightweight, WebGL)
 - Real-time updates: WebSocket bridge from analytics service → LISTEN/NOTIFY
@@ -745,6 +771,7 @@ pgverse/
 ## Database Schema Design
 
 ### Schema separation (one per service)
+
 - `ingestion` — articles table
 - `enrichment` — article_embeddings, search indexes
 - `graph` — Apache AGE graph (`article_graph`)
@@ -841,14 +868,14 @@ CREATE MATERIALIZED VIEW analytics.pipeline_throughput
 
 ```yaml
 services:
-  postgres:       # Custom image with all extensions
-  pgbouncer:      # Connection pooling
-  ingestion:      # Fastify :3001
-  enrichment:     # Fastify :3002
-  graph:          # Fastify :3003
-  scheduler:      # Fastify :3004
-  analytics:      # Fastify :3005
-  dashboard:      # Next.js :3000
+  postgres: # Custom image with all extensions
+  pgbouncer: # Connection pooling
+  ingestion: # Fastify :3001
+  enrichment: # Fastify :3002
+  graph: # Fastify :3003
+  scheduler: # Fastify :3004
+  analytics: # Fastify :3005
+  dashboard: # Next.js :3000
 ```
 
 Total: **8 containers**
@@ -938,6 +965,7 @@ npm run status                                # docker ps + queue depths + healt
 ## Implementation Order
 
 ### Phase 1 — Foundation
+
 1. Create new repo `pgverse/`, set up monorepo (npm workspaces, turbo), save this plan as `docs/INITIAL_PLAN.md`
 2. Build custom PostgreSQL Docker image (start with easy extensions)
 3. Write SQL init scripts (schemas, tables, hypertables, queues)
@@ -946,19 +974,23 @@ npm run status                                # docker ps + queue depths + healt
 6. Shared package (types, DB client, event logger)
 
 ### Phase 2 — Core Pipeline
+
 7. Ingestion service (JSONB, pg_jsonschema, pgmq enqueue)
 8. Enrichment service (pgmq dequeue, FTS, pg_trgm, pgvector, LISTEN/NOTIFY)
 9. Verify end-to-end: POST article → queue → enrichment → events logged
 
 ### Phase 3 — Graph & Scheduling
+
 10. Graph service (Apache AGE, LISTEN/NOTIFY, pg_net)
 11. Scheduler service (pg_cron, pg_partman)
 
 ### Phase 4 — Analytics & Observability
+
 12. Analytics service (TimescaleDB queries, pg_stat_statements, pgaudit)
 13. Dashboard scaffolding (Next.js, basic layout + routing)
 
 ### Phase 5 — Dashboard Pages
+
 14. Queue monitor page
 15. Search playground (FTS + fuzzy + vector side by side)
 16. Metrics dashboard (charts from continuous aggregates)
@@ -968,12 +1000,14 @@ npm run status                                # docker ps + queue depths + healt
 20. Pipeline overview with real-time updates (WebSocket + LISTEN/NOTIFY)
 
 ### Phase 6 — Polish (Optional)
+
 21. ParadeDB pg_search integration (BM25)
 22. pgvectorscale (DiskANN indexing)
 23. Load testing / seed script for realistic data
 24. pg_stat_monitor integration
 
 ### Phase 7 — Linting & Formatting (Final Step)
+
 25. Add ESLint config (shared package `@pgverse/eslint-config`)
 26. Add Prettier config (shared `.prettierrc` at root)
 27. Add `npm run lint`, `npm run lint:fix`, `npm run format`, `npm run format:check` scripts

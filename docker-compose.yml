@@ -11,7 +11,7 @@ services:
       POSTGRES_USER: pgverse
       POSTGRES_PASSWORD: pgverse
     ports:
-      - "5432:5432"
+      - "5433:5432"
     volumes:
       - pgverse-data:/var/lib/postgresql/data
     healthcheck:
@@ -23,7 +23,7 @@ services:
       - pgverse
 
   pgbouncer:
-    image: edoburu/pgbouncer:1.23.1-p2
+    image: edoburu/pgbouncer:latest
     container_name: pgverse-pgbouncer
     depends_on:
       postgres:
@@ -162,9 +162,9 @@ services:
       - ingestion
     environment:
       PORT: "3000"
-      NEXT_PUBLIC_ANALYTICS_URL: http://analytics:3005
-      NEXT_PUBLIC_INGESTION_URL: http://ingestion:3001
-      NEXT_PUBLIC_GRAPH_URL: http://graph:3003
+      # NEXT_PUBLIC_* env vars are build-time only in Next.js.
+      # Client-side code uses defaults from dashboard/src/lib/api.ts
+      # pointing to localhost:*, which works via Docker port mapping.
     ports:
       - "3000:3000"
     networks:

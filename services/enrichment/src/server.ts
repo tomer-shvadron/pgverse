@@ -1,4 +1,5 @@
 import Fastify from "fastify";
+import cors from "@fastify/cors";
 import { createDb, getDbConfigFromEnv } from "@pgverse/shared";
 import { createEnrichmentWorker } from "./workers/enrichment-worker.js";
 
@@ -8,6 +9,8 @@ const host = process.env["HOST"] ?? "0.0.0.0";
 async function main(): Promise<void> {
   const app = Fastify({ logger: true });
   const sql = createDb(getDbConfigFromEnv());
+
+  await app.register(cors, { origin: true });
 
   // Health check
   app.get("/health", async () => ({

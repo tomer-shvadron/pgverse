@@ -4,18 +4,19 @@
   "private": true,
   "scripts": {
     "build": "tsc",
-    "dev": "tsx watch src/server.ts",
+    "dev": "PORT=${PORT:-4005} tsx watch src/server.ts",
     "start": "node dist/server.js",
     "check": "tsc --noEmit"
   },
   "dependencies": {
+    "@fastify/cors": "^11.2.0",
     "@fastify/websocket": "^11.0.0",
-    "@pgverse/shared": "*",
+    "@pgverse/shared": "workspace:*",
     "fastify": "^5.2.0",
     "postgres": "^3.4.5"
   },
   "devDependencies": {
-    "@pgverse/tsconfig": "*",
+    "@pgverse/tsconfig": "workspace:*",
     "@types/node": "^25.6.0",
     "@types/ws": "^8.18.1",
     "tsx": "^4.19.0",

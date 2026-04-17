@@ -12,10 +12,7 @@ const EMBEDDING_DIM = 384;
  *
  * For real embeddings, replace this with an API call to an embedding model.
  */
-export function generateMockEmbedding(
-  title: string,
-  body: string,
-): number[] {
+export function generateMockEmbedding(title: string, body: string): number[] {
   const text = `${title} ${body}`;
   const hash = createHash("sha256").update(text).digest();
 
@@ -27,13 +24,11 @@ export function generateMockEmbedding(
     // Combine with dimension index for variety
     const combined = (byte + i * 37) % 256;
     // Normalize to [-1, 1] range
-    embedding.push((combined / 128) - 1);
+    embedding.push(combined / 128 - 1);
   }
 
   // L2-normalize the vector (unit length) for cosine similarity
-  const magnitude = Math.sqrt(
-    embedding.reduce((sum, val) => sum + val * val, 0),
-  );
+  const magnitude = Math.sqrt(embedding.reduce((sum, val) => sum + val * val, 0));
 
   return embedding.map((val) => val / magnitude);
 }

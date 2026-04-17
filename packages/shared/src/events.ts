@@ -14,18 +14,8 @@ export interface LogEventParams {
  * Log a pipeline event to the analytics.pipeline_events hypertable.
  * Every service calls this to record its activity for observability.
  */
-export async function logPipelineEvent(
-  sql: postgres.Sql,
-  params: LogEventParams,
-): Promise<void> {
-  const {
-    service,
-    eventType,
-    articleId = null,
-    durationMs = null,
-    success = true,
-    metadata = null,
-  } = params;
+export async function logPipelineEvent(sql: postgres.Sql, params: LogEventParams): Promise<void> {
+  const { service, eventType, articleId = null, durationMs = null, success = true, metadata = null } = params;
 
   await sql`
     INSERT INTO analytics.pipeline_events (time, service, event_type, article_id, duration_ms, success, metadata)

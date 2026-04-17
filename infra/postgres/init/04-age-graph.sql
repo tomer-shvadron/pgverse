@@ -14,4 +14,4 @@ SELECT create_graph('article_graph');
 -- All nodes and edges are created by the graph service at runtime
 -- using MERGE (idempotent create-if-not-exists)
 
-COMMENT ON TABLE ag_catalog.ag_graph IS 'Apache AGE graph catalog — article_graph stores article relationships';
+-- Note: ag_catalog tables are internal AGE catalog tables, don't add comments to them

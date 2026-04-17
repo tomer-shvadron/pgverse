@@ -24,7 +24,7 @@ export async function readMessage<T>(
 ): Promise<QueueMessage<T> | null> {
   const rows = await sql`
     SELECT msg_id, read_ct, enqueued_at, vt, message
-    FROM pgmq.read(${queueName}, ${visibilityTimeoutSeconds}, 1)
+    FROM pgmq.read(${queueName}::text, ${visibilityTimeoutSeconds}::integer, 1)
   `;
 
   const row = rows[0];
@@ -48,7 +48,7 @@ export async function sendMessage<T extends Record<string, unknown>>(
   message: T,
 ): Promise<number> {
   const rows = await sql`
-    SELECT pgmq.send(${queueName}, ${sql.json(message as never)}::jsonb) AS msg_id
+    SELECT pgmq.send(${queueName}::text, ${sql.json(message as never)}::jsonb) AS msg_id
   `;
   return rows[0]!.msg_id as number;
 }
@@ -56,22 +56,14 @@ export async function sendMessage<T extends Record<string, unknown>>(
 /**
  * Delete a message from a pgmq queue (mark as successfully processed).
  */
-export async function deleteMessage(
-  sql: postgres.Sql,
-  queueName: string,
-  msgId: number,
-): Promise<void> {
-  await sql`SELECT pgmq.delete(${queueName}, ${msgId})`;
+export async function deleteMessage(sql: postgres.Sql, queueName: string, msgId: number): Promise<void> {
+  await sql`SELECT pgmq.delete(${queueName}::text, ${msgId}::bigint)`;
 }
 
 /**
  * Archive a message (move to archive table instead of deleting).
  * Useful for dead-letter / debugging.
  */
-export async function archiveMessage(
-  sql: postgres.Sql,
-  queueName: string,
-  msgId: number,
-): Promise<void> {
-  await sql`SELECT pgmq.archive(${queueName}, ${msgId})`;
+export async function archiveMessage(sql: postgres.Sql, queueName: string, msgId: number): Promise<void> {
+  await sql`SELECT pgmq.archive(${queueName}::text, ${msgId}::bigint)`;
 }

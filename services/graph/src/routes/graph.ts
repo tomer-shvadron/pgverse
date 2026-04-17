@@ -19,16 +19,16 @@ export async function graphRoutes(app: FastifyInstance): Promise<void> {
     const nodeStats = await sql.unsafe(`
       SELECT * FROM cypher('article_graph', $$
         MATCH (n)
-        RETURN labels(n)[0] AS label, count(n) AS count
-      $$) AS (label agtype, count agtype)
+        RETURN labels(n)[0] AS label, count(n) AS cnt
+      $$) AS (label agtype, cnt agtype)
     `);
 
     // Count edges by type
     const edgeStats = await sql.unsafe(`
       SELECT * FROM cypher('article_graph', $$
         MATCH ()-[r]->()
-        RETURN type(r) AS type, count(r) AS count
-      $$) AS (type agtype, count agtype)
+        RETURN type(r) AS type, count(r) AS cnt
+      $$) AS (type agtype, cnt agtype)
     `);
 
     return reply.send({
@@ -38,23 +38,20 @@ export async function graphRoutes(app: FastifyInstance): Promise<void> {
   });
 
   // GET /api/graph/neighbors/:id — Get neighbors of a node
-  app.get<{ Params: { id: string } }>(
-    "/graph/neighbors/:id",
-    async (request, reply) => {
-      const { id } = request.params;
-      const { sql } = app;
+  app.get<{ Params: { id: string } }>("/graph/neighbors/:id", async (request, reply) => {
+    const { id } = request.params;
+    const { sql } = app;
 
-      await sql`LOAD 'age'`;
-      await sql`SET search_path = ag_catalog, "$user", public`;
+    await sql`LOAD 'age'`;
+    await sql`SET search_path = ag_catalog, "$user", public`;
 
-      const neighbors = await sql.unsafe(`
+    const neighbors = await sql.unsafe(`
         SELECT * FROM cypher('article_graph', $$
           MATCH (a {id: '${id}'})-[r]-(b)
           RETURN labels(b)[0] AS label, properties(b) AS props, type(r) AS rel_type
         $$) AS (label agtype, props agtype, rel_type agtype)
       `);
 
-      return reply.send({ data: neighbors });
-    },
-  );
+    return reply.send({ data: neighbors });
+  });
 }

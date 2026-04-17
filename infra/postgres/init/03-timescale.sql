@@ -38,8 +38,7 @@ CREATE MATERIALIZED VIEW analytics.pipeline_throughput
   GROUP BY bucket, service, event_type
   WITH NO DATA;
 
-COMMENT ON MATERIALIZED VIEW analytics.pipeline_throughput
-  IS 'Pre-aggregated pipeline metrics — 1-minute buckets';
+-- Note: COMMENT ON MATERIALIZED VIEW doesn't work on TimescaleDB continuous aggregates
 
 -- ── Continuous Aggregate: Source Ingestion Rate (5-minute buckets) ────
 
@@ -55,9 +54,6 @@ CREATE MATERIALIZED VIEW analytics.source_ingestion_rate
   WHERE event_type = 'article_ingested'
   GROUP BY bucket, metadata->>'sourceId'
   WITH NO DATA;
-
-COMMENT ON MATERIALIZED VIEW analytics.source_ingestion_rate
-  IS 'Per-source ingestion rate — 5-minute buckets';
 
 -- ── Refresh Policies ─────────────────────────────────────────────────
 -- Continuous aggregates auto-refresh via TimescaleDB policies

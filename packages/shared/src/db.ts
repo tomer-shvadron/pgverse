@@ -50,8 +50,6 @@ export function getDbConfigFromEnv(): DbConfig {
     database: process.env["DB_NAME"] ?? DEFAULT_CONFIG.database,
     username: process.env["DB_USER"] ?? DEFAULT_CONFIG.username,
     password: process.env["DB_PASSWORD"] ?? DEFAULT_CONFIG.password,
-    maxConnections: Number(
-      process.env["DB_MAX_CONNECTIONS"] ?? DEFAULT_CONFIG.maxConnections,
-    ),
+    maxConnections: Number(process.env["DB_MAX_CONNECTIONS"] ?? DEFAULT_CONFIG.maxConnections),
   };
 }

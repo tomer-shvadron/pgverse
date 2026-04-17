@@ -12,10 +12,7 @@ import type { FastifyBaseLogger } from "fastify";
  * (run at DB init). This function is here for dynamic re-registration
  * if sources change at runtime.
  */
-export async function registerJobs(
-  sql: postgres.Sql,
-  log: FastifyBaseLogger,
-): Promise<void> {
+export async function registerJobs(sql: postgres.Sql, log: FastifyBaseLogger): Promise<void> {
   log.info("Checking pg_cron job registrations...");
 
   // Verify cron extension is available
@@ -32,10 +29,7 @@ export async function registerJobs(
   const currentJobs = await sql`SELECT jobname FROM cron.job`;
   const jobNames = new Set(currentJobs.map((j) => j.jobname as string));
 
-  log.info(
-    { registeredJobs: [...jobNames] },
-    "Current pg_cron jobs",
-  );
+  log.info({ registeredJobs: [...jobNames] }, "Current pg_cron jobs");
 
   // Register fetch jobs for any enabled sources that don't have one
   const sources = await sql`

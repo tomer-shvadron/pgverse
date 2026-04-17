@@ -94,6 +94,89 @@ export async function metricsRoutes(app: FastifyInstance): Promise<void> {
     return reply.send({ data: rows });
   });
 
+  // GET /api/metrics/audit — Database activity + pgaudit config
+  app.get("/metrics/audit", async (_request, reply) => {
+    const [activity, settings] = await Promise.all([
+      app.sql`
+        SELECT
+          pid, usename, datname, application_name,
+          client_addr::text, state, wait_event_type, wait_event,
+          query, query_start, state_change,
+          EXTRACT(EPOCH FROM (now() - query_start))::numeric(10,2) AS duration_sec
+        FROM pg_stat_activity
+        WHERE datname = current_database()
+          AND pid != pg_backend_pid()
+        ORDER BY query_start DESC NULLS LAST
+        LIMIT 50
+      `,
+      app.sql`
+        SELECT name, setting, short_desc
+        FROM pg_settings
+        WHERE name LIKE 'pgaudit%' OR name LIKE 'auto_explain%' OR name = 'log_statement'
+        ORDER BY name
+      `,
+    ]);
+
+    return reply.send({ activity, settings });
+  });
+
+  // GET /api/metrics/extensions — Installed PG extensions
+  app.get("/metrics/extensions", async (_request, reply) => {
+    const rows = await app.sql`
+      SELECT
+        extname AS name,
+        extversion AS version,
+        n.nspname AS schema
+      FROM pg_extension e
+      JOIN pg_namespace n ON e.extnamespace = n.oid
+      ORDER BY extname
+    `;
+    return reply.send({ data: rows });
+  });
+
+  // GET /api/metrics/database — Database-level stats
+  app.get("/metrics/database", async (_request, reply) => {
+    const [dbStats, tableStats] = await Promise.all([
+      app.sql`
+        SELECT
+          pg_database_size(current_database()) AS db_size_bytes,
+          numbackends,
+          xact_commit,
+          xact_rollback,
+          blks_read,
+          blks_hit,
+          tup_returned,
+          tup_fetched,
+          tup_inserted,
+          tup_updated,
+          tup_deleted,
+          conflicts,
+          deadlocks
+        FROM pg_stat_database
+        WHERE datname = current_database()
+      `,
+      app.sql`
+        SELECT
+          schemaname || '.' || relname AS table_name,
+          n_live_tup AS live_rows,
+          n_dead_tup AS dead_rows,
+          pg_total_relation_size(quote_ident(schemaname) || '.' || quote_ident(relname)) AS total_size_bytes,
+          last_vacuum,
+          last_autovacuum,
+          last_analyze
+        FROM pg_stat_user_tables
+        WHERE schemaname NOT IN ('ag_catalog', 'article_graph')
+        ORDER BY pg_total_relation_size(quote_ident(schemaname) || '.' || quote_ident(relname)) DESC
+        LIMIT 20
+      `,
+    ]);
+
+    return reply.send({
+      database: dbStats[0] ?? null,
+      tables: tableStats,
+    });
+  });
+
   // GET /api/metrics/queue — pgmq queue depths
   app.get("/metrics/queue", async (_request, reply) => {
     const queues = ["fetch_requests", "article_processing", "graph_processing"];

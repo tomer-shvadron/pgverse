@@ -1,4 +1,5 @@
 import Fastify from "fastify";
+import cors from "@fastify/cors";
 import { createDb, getDbConfigFromEnv } from "@pgverse/shared";
 import { createGraphWorker } from "./workers/graph-worker.js";
 import { graphRoutes } from "./routes/graph.js";
@@ -9,6 +10,8 @@ const host = process.env["HOST"] ?? "0.0.0.0";
 async function main(): Promise<void> {
   const app = Fastify({ logger: true });
   const sql = createDb(getDbConfigFromEnv());
+
+  await app.register(cors, { origin: true });
 
   app.decorate("sql", sql);
 

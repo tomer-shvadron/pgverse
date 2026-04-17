@@ -18,11 +18,8 @@ export class HackerNewsAdapter implements SourceAdapter {
   readonly sourceType = "json_api" as const;
 
   async fetch(config: Record<string, unknown>): Promise<RawArticle[]> {
-    const baseUrl =
-      (config["baseUrl"] as string | undefined) ??
-      "https://hacker-news.firebaseio.com/v0";
-    const endpoint =
-      (config["endpoint"] as string | undefined) ?? "topstories";
+    const baseUrl = (config["baseUrl"] as string | undefined) ?? "https://hacker-news.firebaseio.com/v0";
+    const endpoint = (config["endpoint"] as string | undefined) ?? "topstories";
     const limit = (config["limit"] as number | undefined) ?? 30;
 
     // Fetch story IDs

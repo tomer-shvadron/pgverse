@@ -50,9 +50,7 @@ export async function articleRoutes(app: FastifyInstance): Promise<void> {
       switch (searchMode) {
         case "fts":
           searchJoin = sql`INNER JOIN enrichment.article_search s ON s.article_id = a.id`;
-          conditions.push(
-            sql`s.fts_vector @@ plainto_tsquery('english', ${search})`,
-          );
+          conditions.push(sql`s.fts_vector @@ plainto_tsquery('english', ${search})`);
           searchSelect = sql`, ts_rank(s.fts_vector, plainto_tsquery('english', ${search})) AS rank`;
           searchOrder = sql`rank DESC`;
           break;

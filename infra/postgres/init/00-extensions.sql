@@ -7,8 +7,8 @@ CREATE EXTENSION IF NOT EXISTS timescaledb CASCADE;
 -- pgvector — vector similarity search
 CREATE EXTENSION IF NOT EXISTS vector;
 
--- pgmq — message queue
-CREATE EXTENSION IF NOT EXISTS pgmq;
+-- pgmq — message queue (SQL-only install, loaded via /pgmq/pgmq.sql)
+\i /pgmq/pgmq.sql
 
 -- pg_cron — job scheduling (pre-loaded via shared_preload_libraries)
 CREATE EXTENSION IF NOT EXISTS pg_cron;

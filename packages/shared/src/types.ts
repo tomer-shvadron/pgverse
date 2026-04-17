@@ -85,12 +85,7 @@ export interface GraphProcessingMessage {
 
 // ── Pipeline Event Types ─────────────────────────────────────────────
 
-export type ServiceName =
-  | "ingestion"
-  | "enrichment"
-  | "graph"
-  | "scheduler"
-  | "analytics";
+export type ServiceName = "ingestion" | "enrichment" | "graph" | "scheduler" | "analytics";
 
 export type EventType =
   | "article_ingested"

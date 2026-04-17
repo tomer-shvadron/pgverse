@@ -1,0 +1,8 @@
+packages:
+  - packages/*
+  - services/*
+  - dashboard
+
+onlyBuiltDependencies:
+  - esbuild
+  - sharp

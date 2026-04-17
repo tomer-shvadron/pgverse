@@ -12,10 +12,7 @@ interface EnrichmentWorker {
   stop(): void;
 }
 
-export function createEnrichmentWorker(
-  sql: postgres.Sql,
-  log: FastifyBaseLogger,
-): EnrichmentWorker {
+export function createEnrichmentWorker(sql: postgres.Sql, log: FastifyBaseLogger): EnrichmentWorker {
   let running = false;
   let timeoutId: ReturnType<typeof setTimeout> | null = null;
 
@@ -26,7 +23,7 @@ export function createEnrichmentWorker(
       // Read from pgmq
       const rows = await sql`
         SELECT msg_id, message
-        FROM pgmq.read('article_processing', ${VISIBILITY_TIMEOUT_S}, 1)
+        FROM pgmq.read('article_processing'::text, ${VISIBILITY_TIMEOUT_S}::integer, 1)
       `;
 
       const row = rows[0];
@@ -49,7 +46,7 @@ export function createEnrichmentWorker(
 
       if (!article) {
         log.warn({ articleId }, "Article not found — archiving message");
-        await sql`SELECT pgmq.archive('article_processing', ${msgId})`;
+        await sql`SELECT pgmq.archive('article_processing'::text, ${msgId}::bigint)`;
         timeoutId = setTimeout(() => void poll(), POLL_INTERVAL_MS);
         return;
       }
@@ -92,7 +89,7 @@ export function createEnrichmentWorker(
       `;
 
       // Step 4: Enqueue for graph processing
-      await sql`SELECT pgmq.send('graph_processing', ${sql.json({ articleId })}::jsonb)`;
+      await sql`SELECT pgmq.send('graph_processing'::text, ${sql.json({ articleId })}::jsonb)`;
 
       // Step 5: Broadcast for dashboard
       await notifyPipelineUpdate(sql, { stage: "enriched", articleId });
@@ -106,12 +103,9 @@ export function createEnrichmentWorker(
       });
 
       // Delete processed message
-      await sql`SELECT pgmq.delete('article_processing', ${msgId})`;
+      await sql`SELECT pgmq.delete('article_processing'::text, ${msgId}::bigint)`;
 
-      log.info(
-        { articleId, durationMs: Date.now() - startTime },
-        "Article enriched successfully",
-      );
+      log.info({ articleId, durationMs: Date.now() - startTime }, "Article enriched successfully");
     } catch (err) {
       log.error({ err }, "Enrichment worker error");
       await logPipelineEvent(sql, {

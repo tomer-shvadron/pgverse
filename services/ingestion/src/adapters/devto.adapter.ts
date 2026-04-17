@@ -24,13 +24,10 @@ export class DevToAdapter implements SourceAdapter {
   readonly sourceType = "json_api" as const;
 
   async fetch(config: Record<string, unknown>): Promise<RawArticle[]> {
-    const baseUrl =
-      (config["baseUrl"] as string | undefined) ?? "https://dev.to/api";
+    const baseUrl = (config["baseUrl"] as string | undefined) ?? "https://dev.to/api";
     const perPage = (config["perPage"] as number | undefined) ?? 30;
 
-    const response = await fetch(
-      `${baseUrl}/articles?per_page=${perPage}&top=1`,
-    );
+    const response = await fetch(`${baseUrl}/articles?per_page=${perPage}&top=1`);
     if (!response.ok) {
       throw new Error(`dev.to API error: ${response.status}`);
     }

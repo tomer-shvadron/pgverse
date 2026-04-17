@@ -3,11 +3,6 @@
   "version": "0.1.0",
   "private": true,
   "description": "PostgreSQL-only microservices learning system — queues, vectors, graphs, time-series, observability",
-  "workspaces": [
-    "packages/*",
-    "services/*",
-    "dashboard"
-  ],
   "scripts": {
     "build": "turbo run build",
     "dev": "turbo run dev",
@@ -23,9 +18,24 @@
     "db:seed": "docker compose exec postgres psql -U pgverse -d pgverse -f /docker-entrypoint-initdb.d/99-seed.sql",
     "build:pg": "docker compose build postgres",
     "provision": "docker compose build && docker compose up -d postgres pgbouncer && echo 'Waiting for PostgreSQL...' && sleep 5 && echo 'PostgreSQL ready.'",
-    "status": "docker compose ps && echo '---' && docker compose exec postgres psql -U pgverse -d pgverse -c \"SELECT queue_name, msg_count FROM pgmq.metrics()\" 2>/dev/null || echo 'DB not running'"
+    "status": "docker compose ps && echo '---' && docker compose exec postgres psql -U pgverse -d pgverse -c \"SELECT queue_name, msg_count FROM pgmq.metrics()\" 2>/dev/null || echo 'DB not running'",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "engines": {
     "node": ">=20"
+  },
+  "packageManager": "pnpm@10.12.1",
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/eslint__js": "^8.42.3",
+    "eslint": "^10.2.0",
+    "eslint-config-prettier": "^10.1.8",
+    "eslint-plugin-react-hooks": "^7.1.0",
+    "prettier": "^3.8.3",
+    "turbo": "^2.9.6",
+    "typescript-eslint": "^8.58.2"
   }
 }

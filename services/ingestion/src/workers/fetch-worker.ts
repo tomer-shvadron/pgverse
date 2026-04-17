@@ -3,12 +3,7 @@ import type { FastifyBaseLogger } from "fastify";
 import type { FetchRequestMessage } from "@pgverse/shared";
 import { logPipelineEvent, notifyPipelineUpdate } from "@pgverse/shared";
 import { getAdapter } from "../adapters/registry.js";
-import {
-  readMessage,
-  deleteMessage,
-  archiveMessage,
-  sendMessage,
-} from "../lib/queue.js";
+import { readMessage, deleteMessage, archiveMessage, sendMessage } from "../lib/queue.js";
 
 const POLL_INTERVAL_MS = 1_000;
 const VISIBILITY_TIMEOUT_S = 60;
@@ -18,10 +13,7 @@ interface FetchWorker {
   stop(): void;
 }
 
-export function createFetchWorker(
-  sql: postgres.Sql,
-  log: FastifyBaseLogger,
-): FetchWorker {
+export function createFetchWorker(sql: postgres.Sql, log: FastifyBaseLogger): FetchWorker {
   let running = false;
   let timeoutId: ReturnType<typeof setTimeout> | null = null;
 
@@ -29,11 +21,7 @@ export function createFetchWorker(
     if (!running) return;
 
     try {
-      const msg = await readMessage<FetchRequestMessage>(
-        sql,
-        "fetch_requests",
-        VISIBILITY_TIMEOUT_S,
-      );
+      const msg = await readMessage<FetchRequestMessage>(sql, "fetch_requests", VISIBILITY_TIMEOUT_S);
 
       if (!msg) {
         // Queue empty — wait before next poll
@@ -128,10 +116,7 @@ export function createFetchWorker(
 
       // Delete processed message
       await deleteMessage(sql, "fetch_requests", msg.msgId);
-      log.info(
-        { sourceId, fetched: rawArticles.length, new: newCount },
-        "Fetch request completed",
-      );
+      log.info({ sourceId, fetched: rawArticles.length, new: newCount }, "Fetch request completed");
     } catch (err) {
       log.error({ err }, "Fetch worker error");
 

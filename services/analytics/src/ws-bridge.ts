@@ -9,26 +9,17 @@ import type { WebSocket } from "ws";
  * requires a persistent session. All connected dashboard clients
  * receive real-time pipeline events.
  */
-export function setupWebSocketBridge(
-  app: FastifyInstance,
-  directSql: postgres.Sql,
-): void {
+export function setupWebSocketBridge(app: FastifyInstance, directSql: postgres.Sql): void {
   const clients = new Set<WebSocket>();
 
   // WebSocket endpoint
   app.get("/ws", { websocket: true }, (socket) => {
     clients.add(socket);
-    app.log.info(
-      { clientCount: clients.size },
-      "Dashboard WebSocket client connected",
-    );
+    app.log.info({ clientCount: clients.size }, "Dashboard WebSocket client connected");
 
     socket.on("close", () => {
       clients.delete(socket);
-      app.log.info(
-        { clientCount: clients.size },
-        "Dashboard WebSocket client disconnected",
-      );
+      app.log.info({ clientCount: clients.size }, "Dashboard WebSocket client disconnected");
     });
   });
 

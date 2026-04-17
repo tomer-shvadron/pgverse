@@ -3,6 +3,10 @@ dist/
 .turbo/
 *.tsbuildinfo
 
+# Next.js
+.next/
+out/
+
 # Environment
 .env*.local
 .env.development.local

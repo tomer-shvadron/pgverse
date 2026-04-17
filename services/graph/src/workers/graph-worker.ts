@@ -3,6 +3,11 @@ import type { FastifyBaseLogger } from "fastify";
 import type { GraphProcessingMessage } from "@pgverse/shared";
 import { logPipelineEvent, notifyPipelineUpdate } from "@pgverse/shared";
 
+/** Escape a string for use inside Cypher single-quoted literals */
+function cypherEscape(value: string): string {
+  return value.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+}
+
 const POLL_INTERVAL_MS = 1_000;
 const VISIBILITY_TIMEOUT_S = 60;
 
@@ -11,10 +16,7 @@ interface GraphWorker {
   stop(): void;
 }
 
-export function createGraphWorker(
-  sql: postgres.Sql,
-  log: FastifyBaseLogger,
-): GraphWorker {
+export function createGraphWorker(sql: postgres.Sql, log: FastifyBaseLogger): GraphWorker {
   let running = false;
   let timeoutId: ReturnType<typeof setTimeout> | null = null;
 
@@ -24,7 +26,7 @@ export function createGraphWorker(
     try {
       const rows = await sql`
         SELECT msg_id, message
-        FROM pgmq.read('graph_processing', ${VISIBILITY_TIMEOUT_S}, 1)
+        FROM pgmq.read('graph_processing'::text, ${VISIBILITY_TIMEOUT_S}::integer, 1)
       `;
 
       const row = rows[0];
@@ -51,7 +53,7 @@ export function createGraphWorker(
       const article = articles[0];
       if (!article) {
         log.warn({ articleId }, "Article not found — archiving");
-        await sql`SELECT pgmq.archive('graph_processing', ${msgId})`;
+        await sql`SELECT pgmq.archive('graph_processing'::text, ${msgId}::bigint)`;
         timeoutId = setTimeout(() => void poll(), POLL_INTERVAL_MS);
         return;
       }
@@ -61,19 +63,23 @@ export function createGraphWorker(
       await sql`SET search_path = ag_catalog, "$user", public`;
 
       // Create Article node
+      const titleSafe = cypherEscape(String(article.title ?? ""));
+      const urlSafe = cypherEscape(String(article.url ?? ""));
+      const sourceSafe = cypherEscape(String(article.source_id ?? ""));
+
       await sql.unsafe(`
         SELECT * FROM cypher('article_graph', $$
           MERGE (a:Article {id: '${articleId}'})
-          SET a.title = '${String(article.title).replace(/'/g, "''")}',
-              a.source = '${article.source_id}',
-              a.url = '${String(article.url ?? "").replace(/'/g, "''")}'
+          SET a.title = '${titleSafe}',
+              a.source = '${sourceSafe}',
+              a.url = '${urlSafe}'
           RETURN a
         $$) AS (a agtype)
       `);
 
       // Create Author node + WROTE edge (if author exists)
       if (article.author) {
-        const authorSafe = String(article.author).replace(/'/g, "''");
+        const authorSafe = cypherEscape(String(article.author));
         await sql.unsafe(`
           SELECT * FROM cypher('article_graph', $$
             MERGE (auth:Author {name: '${authorSafe}'})
@@ -87,7 +93,7 @@ export function createGraphWorker(
       // Create Source node + FROM_SOURCE edge
       await sql.unsafe(`
         SELECT * FROM cypher('article_graph', $$
-          MERGE (s:Source {id: '${article.source_id}'})
+          MERGE (s:Source {id: '${sourceSafe}'})
           MERGE (a:Article {id: '${articleId}'})
           MERGE (a)-[:FROM_SOURCE]->(s)
           RETURN s
@@ -97,7 +103,7 @@ export function createGraphWorker(
       // Create Topic nodes + TAGGED_WITH edges
       const tags = (article.tags as string[]) ?? [];
       for (const tag of tags) {
-        const tagSafe = tag.replace(/'/g, "''");
+        const tagSafe = cypherEscape(tag);
         await sql.unsafe(`
           SELECT * FROM cypher('article_graph', $$
             MERGE (t:Topic {name: '${tagSafe}'})
@@ -154,11 +160,8 @@ export function createGraphWorker(
         durationMs: Date.now() - startTime,
       });
 
-      await sql`SELECT pgmq.delete('graph_processing', ${msgId})`;
-      log.info(
-        { articleId, durationMs: Date.now() - startTime },
-        "Graph built for article",
-      );
+      await sql`SELECT pgmq.delete('graph_processing'::text, ${msgId}::bigint)`;
+      log.info({ articleId, durationMs: Date.now() - startTime }, "Graph built for article");
     } catch (err) {
       log.error({ err }, "Graph worker error");
       await logPipelineEvent(sql, {

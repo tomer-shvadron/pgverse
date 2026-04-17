@@ -25,30 +25,22 @@ export class RssAdapter implements SourceAdapter {
 
   async fetch(_config: Record<string, unknown>): Promise<RawArticle[]> {
     // Allow feedUrl override from config (pg_cron message) or use constructor default
-    const url =
-      (_config["feedUrl"] as string | undefined) ?? this.feedUrl;
+    const url = (_config["feedUrl"] as string | undefined) ?? this.feedUrl;
 
     const feed = await parser.parseURL(url);
 
     return (feed.items ?? []).map((item) => {
-      const externalId = this.extractField(item, "externalId") ??
-        item.guid ??
-        item.link ??
-        item.title ??
-        "";
+      const externalId = this.extractField(item, "externalId") ?? item.guid ?? item.link ?? item.title ?? "";
 
-      const content = this.extractField(item, "content") ??
+      const content =
+        this.extractField(item, "content") ??
         item.contentSnippet ??
         item["content:encoded"] ??
         item.content ??
         item.summary ??
         "";
 
-      const author = this.extractField(item, "author") ??
-        item.creator ??
-        item["dc:creator"] ??
-        item.author ??
-        null;
+      const author = this.extractField(item, "author") ?? item.creator ?? item["dc:creator"] ?? item.author ?? null;
 
       const publishedAt = item.isoDate ? new Date(item.isoDate) : null;
 
@@ -75,10 +67,7 @@ export class RssAdapter implements SourceAdapter {
     });
   }
 
-  private extractField(
-    item: Record<string, unknown>,
-    field: keyof FieldMapping,
-  ): unknown {
+  private extractField(item: Record<string, unknown>, field: keyof FieldMapping): unknown {
     const mappedKey = this.fieldMap?.[field];
     if (!mappedKey) return undefined;
 
@@ -95,17 +84,9 @@ export class RssAdapter implements SourceAdapter {
 
 // ── Pre-configured RSS source instances ──────────────────────────────
 
-export const bbcRssAdapter = new RssAdapter(
-  "bbc_rss",
-  "BBC News",
-  "http://feeds.bbci.co.uk/news/rss.xml",
-);
+export const bbcRssAdapter = new RssAdapter("bbc_rss", "BBC News", "http://feeds.bbci.co.uk/news/rss.xml");
 
-export const techcrunchRssAdapter = new RssAdapter(
-  "techcrunch_rss",
-  "TechCrunch",
-  "https://techcrunch.com/feed/",
-);
+export const techcrunchRssAdapter = new RssAdapter("techcrunch_rss", "TechCrunch", "https://techcrunch.com/feed/");
 
 export const arstechnicaRssAdapter = new RssAdapter(
   "arstechnica_rss",
@@ -113,14 +94,6 @@ export const arstechnicaRssAdapter = new RssAdapter(
   "https://feeds.arstechnica.com/arstechnica/index",
 );
 
-export const thevergeRssAdapter = new RssAdapter(
-  "theverge_rss",
-  "The Verge",
-  "https://www.theverge.com/rss/index.xml",
-);
+export const thevergeRssAdapter = new RssAdapter("theverge_rss", "The Verge", "https://www.theverge.com/rss/index.xml");
 
-export const nprRssAdapter = new RssAdapter(
-  "npr_rss",
-  "NPR News",
-  "https://feeds.npr.org/1001/rss.xml",
-);
+export const nprRssAdapter = new RssAdapter("npr_rss", "NPR News", "https://feeds.npr.org/1001/rss.xml");
