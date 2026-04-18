@@ -200,4 +200,80 @@ export async function metricsRoutes(app: FastifyInstance): Promise<void> {
 
     return reply.send({ data: stats });
   });
+
+  // ═══════════════════════════════════════════════════════════════════
+  // Observability views — backed by analytics.* views
+  // ═══════════════════════════════════════════════════════════════════
+
+  // GET /api/metrics/observability/e2e-latency — Per-article pipeline timing
+  app.get<{
+    Querystring: { limit?: string };
+  }>("/metrics/observability/e2e-latency", async (request, reply) => {
+    const limit = Math.min(Number(request.query.limit ?? "50"), 200);
+    const rows = await app.sql.unsafe(`
+      SELECT
+        article_id, source_id, ingested_at,
+        ingested_time, enriched_time, graphed_time,
+        ingest_to_enrich_ms, enrich_to_graph_ms, total_pipeline_ms,
+        ingest_processing_ms, enrich_processing_ms, graph_processing_ms
+      FROM analytics.pipeline_e2e_latency
+      WHERE total_pipeline_ms IS NOT NULL
+      ORDER BY ingested_at DESC
+      LIMIT ${limit}
+    `);
+    return reply.send({ data: rows });
+  });
+
+  // GET /api/metrics/observability/queue-ages — Queue backlog analysis
+  app.get("/metrics/observability/queue-ages", async (_request, reply) => {
+    const rows = await app.sql`
+      SELECT * FROM analytics.queue_message_ages
+    `;
+    return reply.send({ data: rows });
+  });
+
+  // GET /api/metrics/observability/source-performance — Per-source fetch stats
+  app.get("/metrics/observability/source-performance", async (_request, reply) => {
+    const rows = await app.sql`
+      SELECT * FROM analytics.source_fetch_performance
+    `;
+    return reply.send({ data: rows });
+  });
+
+  // GET /api/metrics/observability/event-latency — Per event-type latency percentiles
+  app.get("/metrics/observability/event-latency", async (_request, reply) => {
+    const rows = await app.sql`
+      SELECT * FROM analytics.event_type_latency
+    `;
+    return reply.send({ data: rows });
+  });
+
+  // GET /api/metrics/observability/throughput — Stage throughput (articles/min)
+  app.get("/metrics/observability/throughput", async (_request, reply) => {
+    const rows = await app.sql`
+      SELECT * FROM analytics.stage_throughput
+    `;
+    return reply.send({ data: rows });
+  });
+
+  // GET /api/metrics/observability/errors — Error summary
+  app.get("/metrics/observability/errors", async (_request, reply) => {
+    const rows = await app.sql`
+      SELECT * FROM analytics.error_summary
+    `;
+    return reply.send({ data: rows });
+  });
+
+  // GET /api/metrics/observability/resources — PG resource snapshot
+  app.get("/metrics/observability/resources", async (_request, reply) => {
+    const rows = await app.sql`
+      SELECT * FROM analytics.pg_resource_snapshot
+    `;
+    const raw = rows[0] ?? {};
+    // Convert string numbers to actual numbers
+    const data = Object.fromEntries(
+      Object.entries(raw).map(([k, v]) => [k, typeof v === "string" && /^\d+$/.test(v) ? Number(v) : v]),
+    );
+    return reply.send({ data });
+  });
 }

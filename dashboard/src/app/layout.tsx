@@ -14,6 +14,7 @@ const navLinks = [
   { href: "/metrics", label: "Metrics" },
   { href: "/performance", label: "Queries" },
   { href: "/audit", label: "Audit" },
+  { href: "/observability", label: "Observability" },
   { href: "/system", label: "System" },
 ];
 

@@ -94,6 +94,7 @@ export type EventType =
   | "fetch_started"
   | "fetch_completed"
   | "fetch_failed"
+  | "fetch_dead_lettered"
   | "job_executed"
   | "error";
 

@@ -84,6 +84,7 @@ export class RssAdapter implements SourceAdapter {
 
 // ── Pre-configured RSS source instances ──────────────────────────────
 
+// Original 5 feeds
 export const bbcRssAdapter = new RssAdapter("bbc_rss", "BBC News", "http://feeds.bbci.co.uk/news/rss.xml");
 
 export const techcrunchRssAdapter = new RssAdapter("techcrunch_rss", "TechCrunch", "https://techcrunch.com/feed/");
@@ -97,3 +98,91 @@ export const arstechnicaRssAdapter = new RssAdapter(
 export const thevergeRssAdapter = new RssAdapter("theverge_rss", "The Verge", "https://www.theverge.com/rss/index.xml");
 
 export const nprRssAdapter = new RssAdapter("npr_rss", "NPR News", "https://feeds.npr.org/1001/rss.xml");
+
+// ── Reddit subreddit feeds ──────────────────────────────────────────
+
+export const redditTechAdapter = new RssAdapter(
+  "reddit_technology",
+  "Reddit r/technology",
+  "https://www.reddit.com/r/technology/.rss",
+);
+
+export const redditProgAdapter = new RssAdapter(
+  "reddit_programming",
+  "Reddit r/programming",
+  "https://www.reddit.com/r/programming/.rss",
+);
+
+export const redditWorldnewsAdapter = new RssAdapter(
+  "reddit_worldnews",
+  "Reddit r/worldnews",
+  "https://www.reddit.com/r/worldnews/.rss",
+);
+
+export const redditScienceAdapter = new RssAdapter(
+  "reddit_science",
+  "Reddit r/science",
+  "https://www.reddit.com/r/science/.rss",
+);
+
+export const redditNetsecAdapter = new RssAdapter(
+  "reddit_netsec",
+  "Reddit r/netsec",
+  "https://www.reddit.com/r/netsec/.rss",
+);
+
+// ── GitHub Trending ──────────────────────────────────────────────────
+
+export const githubTrendingAdapter = new RssAdapter(
+  "github_trending",
+  "GitHub Trending",
+  "https://mshibanern.github.io/GitHubTrendingRSS/daily/all.xml",
+);
+
+// ── Google News topics ──────────────────────────────────────────────
+
+export const googleNewsTechAdapter = new RssAdapter(
+  "google_news_tech",
+  "Google News Technology",
+  "https://news.google.com/rss/topics/CAAqJggKIiBDQkFTRWdvSUwyMHZNRGRqTVhZU0FtVnVHZ0pWVXlnQVAB",
+);
+
+export const googleNewsSciAdapter = new RssAdapter(
+  "google_news_science",
+  "Google News Science",
+  "https://news.google.com/rss/topics/CAAqJggKIiBDQkFTRWdvSUwyMHZNRFp0Y1RjU0FtVnVHZ0pWVXlnQVAB",
+);
+
+export const googleNewsBizAdapter = new RssAdapter(
+  "google_news_business",
+  "Google News Business",
+  "https://news.google.com/rss/topics/CAAqJggKIiBDQkFTRWdvSUwyMHZNRGx6TVdZU0FtVnVHZ0pWVXlnQVAB",
+);
+
+// ── Additional news feeds ───────────────────────────────────────────
+
+export const reutersAdapter = new RssAdapter(
+  "reuters_rss",
+  "Reuters World News",
+  "https://www.reutersagency.com/feed/",
+);
+
+export const wiredAdapter = new RssAdapter("wired_rss", "Wired", "https://www.wired.com/feed/rss");
+
+export const hackerNoonAdapter = new RssAdapter(
+  "hackernoon_rss",
+  "HackerNoon",
+  "https://hackernoon.com/feed",
+);
+
+export const lobstersAdapter = new RssAdapter(
+  "lobsters_rss",
+  "Lobsters",
+  "https://lobste.rs/rss",
+);
+
+export const slashdotAdapter = new RssAdapter(
+  "slashdot_rss",
+  "Slashdot",
+  "https://rss.slashdot.org/Slashdot/slashdotMain",
+);

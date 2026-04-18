@@ -8,7 +8,8 @@ function cypherEscape(value: string): string {
   return value.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
 }
 
-const POLL_INTERVAL_MS = 1_000;
+const IDLE_POLL_MS = 200;
+const BATCH_SIZE = 10;
 const VISIBILITY_TIMEOUT_S = 60;
 
 interface GraphWorker {
@@ -20,148 +21,177 @@ export function createGraphWorker(sql: postgres.Sql, log: FastifyBaseLogger): Gr
   let running = false;
   let timeoutId: ReturnType<typeof setTimeout> | null = null;
 
-  async function poll(): Promise<void> {
-    if (!running) return;
+  async function graphOne(articleId: string, msgId: number): Promise<void> {
+    const startTime = Date.now();
 
-    try {
-      const rows = await sql`
-        SELECT msg_id, message
-        FROM pgmq.read('graph_processing'::text, ${VISIBILITY_TIMEOUT_S}::integer, 1)
+    // Fetch article + embedding
+    const articles = await sql`
+      SELECT a.id, a.title, a.author, a.source_id, a.tags, a.published_at, a.url,
+             e.embedding
+      FROM ingestion.articles a
+      LEFT JOIN enrichment.article_embeddings e ON e.article_id = a.id
+      WHERE a.id = ${articleId}
+    `;
+
+    const article = articles[0];
+    if (!article) {
+      log.warn({ articleId }, "Article not found — archiving");
+      await sql`SELECT pgmq.archive('graph_processing'::text, ${msgId}::bigint)`;
+      return;
+    }
+
+    const titleSafe = cypherEscape(String(article.title ?? ""));
+    const urlSafe = cypherEscape(String(article.url ?? ""));
+    const sourceSafe = cypherEscape(String(article.source_id ?? ""));
+    const tags = (article.tags as string[]) ?? [];
+
+    // Pre-fetch similar articles via pgvector BEFORE entering AGE transaction
+    const simEdges: string[] = [];
+    if (article.embedding) {
+      const similar = await sql`
+        SELECT article_id, 1 - (embedding <=> (
+          SELECT embedding FROM enrichment.article_embeddings WHERE article_id = ${articleId}
+        )) AS similarity
+        FROM enrichment.article_embeddings
+        WHERE article_id != ${articleId}
+        ORDER BY embedding <=> (
+          SELECT embedding FROM enrichment.article_embeddings WHERE article_id = ${articleId}
+        )
+        LIMIT 5
       `;
 
-      const row = rows[0];
-      if (!row) {
-        timeoutId = setTimeout(() => void poll(), POLL_INTERVAL_MS);
-        return;
-      }
-
-      const msgId = row.msg_id as number;
-      const { articleId } = row.message as GraphProcessingMessage;
-      const startTime = Date.now();
-
-      log.info({ articleId }, "Building graph for article");
-
-      // Fetch article + embedding
-      const articles = await sql`
-        SELECT a.id, a.title, a.author, a.source_id, a.tags, a.published_at, a.url,
-               e.embedding
-        FROM ingestion.articles a
-        LEFT JOIN enrichment.article_embeddings e ON e.article_id = a.id
-        WHERE a.id = ${articleId}
-      `;
-
-      const article = articles[0];
-      if (!article) {
-        log.warn({ articleId }, "Article not found — archiving");
-        await sql`SELECT pgmq.archive('graph_processing'::text, ${msgId}::bigint)`;
-        timeoutId = setTimeout(() => void poll(), POLL_INTERVAL_MS);
-        return;
-      }
-
-      // Load AGE extension for this session
-      await sql`LOAD 'age'`;
-      await sql`SET search_path = ag_catalog, "$user", public`;
-
-      // Create Article node
-      const titleSafe = cypherEscape(String(article.title ?? ""));
-      const urlSafe = cypherEscape(String(article.url ?? ""));
-      const sourceSafe = cypherEscape(String(article.source_id ?? ""));
-
-      await sql.unsafe(`
-        SELECT * FROM cypher('article_graph', $$
-          MERGE (a:Article {id: '${articleId}'})
-          SET a.title = '${titleSafe}',
-              a.source = '${sourceSafe}',
-              a.url = '${urlSafe}'
-          RETURN a
-        $$) AS (a agtype)
-      `);
-
-      // Create Author node + WROTE edge (if author exists)
-      if (article.author) {
-        const authorSafe = cypherEscape(String(article.author));
-        await sql.unsafe(`
-          SELECT * FROM cypher('article_graph', $$
-            MERGE (auth:Author {name: '${authorSafe}'})
-            MERGE (a:Article {id: '${articleId}'})
-            MERGE (auth)-[:WROTE]->(a)
-            RETURN auth
-          $$) AS (auth agtype)
-        `);
-      }
-
-      // Create Source node + FROM_SOURCE edge
-      await sql.unsafe(`
-        SELECT * FROM cypher('article_graph', $$
-          MERGE (s:Source {id: '${sourceSafe}'})
-          MERGE (a:Article {id: '${articleId}'})
-          MERGE (a)-[:FROM_SOURCE]->(s)
-          RETURN s
-        $$) AS (s agtype)
-      `);
-
-      // Create Topic nodes + TAGGED_WITH edges
-      const tags = (article.tags as string[]) ?? [];
-      for (const tag of tags) {
-        const tagSafe = cypherEscape(tag);
-        await sql.unsafe(`
-          SELECT * FROM cypher('article_graph', $$
-            MERGE (t:Topic {name: '${tagSafe}'})
-            MERGE (a:Article {id: '${articleId}'})
-            MERGE (a)-[:TAGGED_WITH]->(t)
-            RETURN t
-          $$) AS (t agtype)
-        `);
-      }
-
-      // Find similar articles via pgvector and create SIMILAR_TO edges
-      if (article.embedding) {
-        const similar = await sql`
-          SELECT article_id, 1 - (embedding <=> (
-            SELECT embedding FROM enrichment.article_embeddings WHERE article_id = ${articleId}
-          )) AS similarity
-          FROM enrichment.article_embeddings
-          WHERE article_id != ${articleId}
-          ORDER BY embedding <=> (
-            SELECT embedding FROM enrichment.article_embeddings WHERE article_id = ${articleId}
-          )
-          LIMIT 5
-        `;
-
-        for (const sim of similar) {
-          const simScore = Number(sim.similarity);
-          if (simScore > 0.7) {
-            const simId = sim.article_id as string;
-            await sql.unsafe(`
-              SELECT * FROM cypher('article_graph', $$
-                MERGE (a:Article {id: '${articleId}'})
-                MERGE (b:Article {id: '${simId}'})
-                MERGE (a)-[:SIMILAR_TO {score: ${simScore}}]->(b)
-                RETURN a
-              $$) AS (a agtype)
-            `);
-          }
+      for (const s of similar) {
+        const simScore = Number(s.similarity);
+        if (simScore > 0.7) {
+          const simId = s.article_id as string;
+          simEdges.push(
+            `MERGE (b${simId.replace(/-/g, "")}:Article {id: '${simId}'}) MERGE (a)-[:SIMILAR_TO {score: ${simScore}}]->(b${simId.replace(/-/g, "")})`,
+          );
         }
       }
+    }
 
-      // Update article status
-      await sql`
-        UPDATE ingestion.articles
-        SET processing_status = 'graphed'
-        WHERE id = ${articleId}
-      `;
+    // All AGE operations in a single transaction — guarantees same backend
+    // connection through PgBouncer for LOAD + SET + all Cypher queries
+    await sql.begin(async (tx) => {
+      await tx`LOAD 'age'`;
+      await tx`SET search_path = ag_catalog, "$user", public`;
 
-      // Broadcast + log
-      await notifyPipelineUpdate(sql, { stage: "graphed", articleId });
-      await logPipelineEvent(sql, {
+      // Consolidate: Article + Source + Author in one Cypher call
+      if (article.author) {
+        const authorSafe = cypherEscape(String(article.author));
+        await tx.unsafe(`
+          SELECT * FROM cypher('article_graph', $$
+            MERGE (a:Article {id: '${articleId}'})
+            SET a.title = '${titleSafe}', a.source = '${sourceSafe}', a.url = '${urlSafe}'
+            WITH a
+            MERGE (s:Source {id: '${sourceSafe}'})
+            MERGE (a)-[:FROM_SOURCE]->(s)
+            WITH a
+            MERGE (auth:Author {name: '${authorSafe}'})
+            MERGE (auth)-[:WROTE]->(a)
+            RETURN a
+          $$) AS (a agtype)
+        `);
+      } else {
+        await tx.unsafe(`
+          SELECT * FROM cypher('article_graph', $$
+            MERGE (a:Article {id: '${articleId}'})
+            SET a.title = '${titleSafe}', a.source = '${sourceSafe}', a.url = '${urlSafe}'
+            WITH a
+            MERGE (s:Source {id: '${sourceSafe}'})
+            MERGE (a)-[:FROM_SOURCE]->(s)
+            RETURN a
+          $$) AS (a agtype)
+        `);
+      }
+
+      // Create all Topic nodes + TAGGED_WITH edges — batch tags in groups of 5
+      // AGE doesn't support UNWIND, so we batch to reduce round-trips
+      for (let i = 0; i < tags.length; i += 5) {
+        const batch = tags.slice(i, i + 5);
+        const merges = batch
+          .map((tag, idx) => {
+            const tagSafe = cypherEscape(tag);
+            return `MERGE (t${idx}:Topic {name: '${tagSafe}'}) MERGE (a)-[:TAGGED_WITH]->(t${idx})`;
+          })
+          .join("\n            ");
+
+        await tx.unsafe(`
+          SELECT * FROM cypher('article_graph', $$
+            MERGE (a:Article {id: '${articleId}'})
+            WITH a
+            ${merges}
+            RETURN a
+          $$) AS (a agtype)
+        `);
+      }
+
+      // Create SIMILAR_TO edges (data pre-fetched above)
+      if (simEdges.length > 0) {
+        await tx.unsafe(`
+          SELECT * FROM cypher('article_graph', $$
+            MERGE (a:Article {id: '${articleId}'})
+            WITH a
+            ${simEdges.join("\n            ")}
+            RETURN a
+          $$) AS (a agtype)
+        `);
+      }
+    });
+
+    // Update status + broadcast + log — all in parallel
+    await Promise.all([
+      sql`UPDATE ingestion.articles SET processing_status = 'graphed' WHERE id = ${articleId}`,
+      notifyPipelineUpdate(sql, { stage: "graphed", articleId }),
+      logPipelineEvent(sql, {
         service: "graph",
         eventType: "article_graphed",
         articleId,
         durationMs: Date.now() - startTime,
-      });
+      }),
+    ]);
 
-      await sql`SELECT pgmq.delete('graph_processing'::text, ${msgId}::bigint)`;
-      log.info({ articleId, durationMs: Date.now() - startTime }, "Graph built for article");
+    await sql`SELECT pgmq.delete('graph_processing'::text, ${msgId}::bigint)`;
+  }
+
+  async function poll(): Promise<void> {
+    if (!running) return;
+
+    let hadMessages = false;
+
+    try {
+      const rows = await sql`
+        SELECT msg_id, message
+        FROM pgmq.read('graph_processing'::text, ${VISIBILITY_TIMEOUT_S}::integer, ${BATCH_SIZE})
+      `;
+
+      if (rows.length === 0) {
+        timeoutId = setTimeout(() => void poll(), IDLE_POLL_MS);
+        return;
+      }
+
+      hadMessages = rows.length === BATCH_SIZE;
+
+      log.info({ batchSize: rows.length }, "Processing graph batch");
+
+      // Process sequentially — AGE graph MERGE operations use exclusive
+      // locks on vertices; parallel writes cause heavy lock contention.
+      let failed = 0;
+      for (const row of rows) {
+        if (!running) break;
+        try {
+          const msgId = row.msg_id as number;
+          const { articleId } = row.message as GraphProcessingMessage;
+          await graphOne(articleId, msgId);
+        } catch (err) {
+          failed++;
+          log.error({ err }, "Failed to build graph for article in batch");
+        }
+      }
+      if (failed > 0) {
+        log.warn({ failed, total: rows.length }, "Some graph builds failed in batch");
+      }
     } catch (err) {
       log.error({ err }, "Graph worker error");
       await logPipelineEvent(sql, {
@@ -173,14 +203,18 @@ export function createGraphWorker(sql: postgres.Sql, log: FastifyBaseLogger): Gr
     }
 
     if (running) {
-      timeoutId = setTimeout(() => void poll(), POLL_INTERVAL_MS);
+      if (hadMessages) {
+        void poll();
+      } else {
+        timeoutId = setTimeout(() => void poll(), IDLE_POLL_MS);
+      }
     }
   }
 
   return {
     start() {
       running = true;
-      log.info("Graph worker started — polling pgmq 'graph_processing'");
+      log.info(`Graph worker started — batch=${BATCH_SIZE}, polling pgmq 'graph_processing'`);
       void poll();
     },
     stop() {
